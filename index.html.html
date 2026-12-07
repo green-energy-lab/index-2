@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bose Gas Virtual Laboratory</title>
+<style>
+:root{color-scheme:dark;--bg:#09111f;--panel:#111e31;--muted:#a9b8cc;--gold:#ffc857;--blue:#55b8ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#1b3150,#09111f 55%);font-family:Arial,sans-serif;color:#f4f7fb;padding:22px}
+main{max-width:1050px;margin:auto}h1{text-align:center;margin:8px 0 5px;font-size:clamp(25px,4vw,38px)}.sub{text-align:center;color:var(--muted);margin:0 0 22px}
+.layout{display:grid;grid-template-columns:1.5fr 1fr;gap:16px}.panel{background:#111e31eF;border:1px solid #2c405d;border-radius:18px;padding:18px;box-shadow:0 12px 35px #0005}
+h2{font-size:18px;margin:0 0 12px}.chamber{height:360px;position:relative;border-radius:14px;overflow:hidden;background:radial-gradient(ellipse at center,#1b3552,#07101d 72%);border:1px solid #314966}
+canvas{width:100%;height:100%;display:block}.legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;color:var(--muted);font-size:13px}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.controls{margin-top:15px}.line{display:flex;justify-content:space-between;gap:10px;margin:12px 0 7px}.value{color:var(--gold);font-weight:bold}input[type=range]{width:100%;accent-color:var(--gold)}
+button{border:0;border-radius:10px;padding:11px 16px;font-weight:bold;cursor:pointer;background:var(--gold);color:#182033;margin:8px 7px 0 0}button.secondary{background:#263c58;color:#fff}
+.metric{background:#0a1525;border-radius:12px;padding:13px;margin:10px 0}.metric strong{font-size:25px;display:block;margin-top:5px}.small{color:var(--muted);font-size:13px;line-height:1.5}
+.bar{height:12px;background:#26364d;border-radius:20px;overflow:hidden;margin-top:9px}.bar span{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffc857,#ffe5a1)}
+.note{line-height:1.55;color:#d5e0ed;min-height:78px}.formula{font-family:Georgia,serif;background:#0a1525;border-radius:10px;padding:12px;text-align:center;margin:10px 0;font-size:17px}
+canvas#chart{height:145px}.foot{margin-top:16px;color:#9aabc1;font-size:12px;line-height:1.5}
+@media(max-width:760px){.layout{grid-template-columns:1fr}.chamber{height:300px}body{padding:14px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Bose Gas Virtual Laboratory</h1>
+<p class="sub">Explore how cooling changes the population of bosons in an ideal gas</p>
+<div class="layout">
+<section class="panel">
+<h2>Particle chamber</h2>
+<div class="chamber"><canvas id="particles"></canvas></div>
+<div class="legend"><span><i class="dot" style="background:#55b8ff"></i>Excited states</span><span><i class="dot" style="background:#ffc857"></i>Ground state</span></div>
+<div class="controls">
+<div class="line"><label for="temp">Temperature (T / T<sub>E</sub>)</label><span class="value" id="tempVal">1.40 T<sub>E</sub></span></div>
+<input id="temp" type="range" min="0.05" max="1.8" step="0.01" value="1.4">
+<button id="cool">Start cooling</button><button class="secondary" id="reset">Reset</button>
+</div>
+</section>
+<aside class="panel">
+<h2>Live results</h2>
+<div class="metric"><span class="small">Ground-state population</span><strong id="ground">0.0%</strong><div class="bar"><span id="groundBar"></span></div></div>
+<div class="metric"><span class="small">Excited-state population</span><strong id="excited">100.0%</strong><div class="bar"><span id="excitedBar" style="background:linear-gradient(90deg,#55b8ff,#9ad8ff);width:100%"></span></div></div>
+<h2 style="margin-top:18px">Temperature vs population</h2>
+<canvas id="chart" width="500" height="145"></canvas>
+<h2 style="margin-top:15px">Observation</h2><p class="note" id="note">The gas is above the condensation temperature. There is no macroscopic population in the ground state.</p>
+<div class="formula">N<sub>0</sub>/N = 1 − (T/T<sub>E</sub>)<sup>3/2</sup></div>
+<div class="formula">N<sub>e</sub>/N = (T/T<sub>E</sub>)<sup>3/2</sup></div>
+<p class="small">These relations apply below the critical temperature for an ideal three-dimensional Bose gas.</p>
+</aside>
+</div>
+<p class="foot">Educational visualization: particle motion is illustrative and is not a full quantum-mechanical simulation. Above T<sub>E</sub>, this simplified model displays zero condensate fraction.</p>
+</main>
+<script>
+const c=document.getElementById('particles'),ctx=c.getContext('2d'),chart=document.getElementById('chart'),cx=chart.getContext('2d');
+let W,H,particles=[],T=1.4,running=false,raf;
+function resize(){let r=c.getBoundingClientRect();W=c.width=Math.floor(r.width*devicePixelRatio);H=c.height=Math.floor(r.height*devicePixelRatio);makeParticles()}
+function makeParticles(){particles=Array.from({length:125},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.8,vy:(Math.random()-.5)*.8,r:3+Math.random()*2}))}
+function fractions(t){let g=t<1?1-Math.pow(t,1.5):0;return [g,1-g]}
+function draw(){
+ ctx.clearRect(0,0,W,H);let [g]=fractions(T),n=Math.round(g*particles.length);
+ particles.forEach((p,i)=>{let gold=i<n;if(gold){let a=W*.5,b=H*.5;p.x+=(a-p.x)*.025+(Math.random()-.5)*1.1;p.y+=(b-p.y)*.025+(Math.random()-.5)*1.1}else{p.x+=p.vx*(.5+T);p.y+=p.vy*(.5+T);if(p.x<5||p.x>W-5)p.vx*=-1;if(p.y<5||p.y>H-5)p.vy*=-1}
+ ctx.beginPath();ctx.arc(p.x,p.y,p.r*devicePixelRatio,0,Math.PI*2);ctx.fillStyle=gold?'#ffc857':'#55b8ff';ctx.shadowBlur=gold?15:9;ctx.shadowColor=ctx.fillStyle;ctx.fill();ctx.shadowBlur=0;});
+ raf=requestAnimationFrame(draw)
+}
+function update(){let [g,e]=fractions(T),gp=g*100,ep=e*100;document.getElementById('tempVal').innerHTML=T.toFixed(2)+' T<sub>E</sub>';document.getElementById('ground').textContent=gp.toFixed(1)+'%';document.getElementById('excited').textContent=ep.toFixed(1)+'%';document.getElementById('groundBar').style.width=gp+'%';document.getElementById('excitedBar').style.width=ep+'%';
+ let note=T>=1?'The gas is above the condensation temperature. There is no macroscopic population in the ground state.':T>.65?'The gas is below the condensation temperature. More bosons begin to occupy the ground state.':'A large fraction of bosons occupy the ground state. This is the Bose–Einstein condensate in the ideal-gas model.';document.getElementById('note').textContent=note;drawChart()}
+function drawChart(){let w=chart.width,h=chart.height;cx.clearRect(0,0,w,h);cx.strokeStyle='#52647d';cx.lineWidth=1;cx.beginPath();cx.moveTo(35,10);cx.lineTo(35,h-25);cx.lineTo(w-10,h-25);cx.stroke();cx.fillStyle='#a9b8cc';cx.font='12px Arial';cx.fillText('Ground state (%)',8,12);cx.fillText('0',18,h-20);cx.fillText('1.0',w-35,h-8);cx.beginPath();for(let i=0;i<=100;i++){let t=i/100*1.8,[g]=fractions(t),x=35+(w-50)*t/1.8,y=h-25-(h-45)*g;if(i===0)cx.moveTo(x,y);else cx.lineTo(x,y)}cx.strokeStyle='#ffc857';cx.lineWidth=3;cx.stroke();let [g]=fractions(T),x=35+(w-50)*T/1.8,y=h-25-(h-45)*g;cx.beginPath();cx.arc(x,y,5,0,7);cx.fillStyle='#fff';cx.fill()}
+document.getElementById('temp').addEventListener('input',e=>{T=+e.target.value;update()});
+document.getElementById('cool').addEventListener('click',()=>{running=!running;document.getElementById('cool').textContent=running?'Pause cooling':'Start cooling';if(running)coolStep()});
+function coolStep(){if(!running)return;T=Math.max(.05,T-.006);document.getElementById('temp').value=T;update();if(T<=.05){running=false;document.getElementById('cool').textContent='Start cooling';return}setTimeout(coolStep,70)}
+document.getElementById('reset').addEventListener('click',()=>{running=false;T=1.4;document.getElementById('temp').value=T;document.getElementById('cool').textContent='Start cooling';makeParticles();update()});
+window.addEventListener('resize',resize);resize();update();draw();
+</script>
+</body></html>
